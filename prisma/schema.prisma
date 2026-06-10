@@ -1,0 +1,294 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id                 String   @id  // Clerk org ID
+  name               String
+  subscriptionStatus String   @default("trialing") // trialing | active | past_due | canceled
+  stripeCustomerId   String?
+  stripeSubId        String?
+  planId             String   @default("pro")
+  trialEndsAt        DateTime?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Vehicle {
+  id                  String   @id @default(cuid())
+  orgId               String   @default("org_demo")
+  unit                String
+  make                String
+  model               String
+  year                Int
+  type                String
+  vin                 String
+  plate               String
+  status              String   @default("active")
+  mileage             Int
+  engineHours         Int
+  healthScore         Int
+  fuelEfficiency      Float
+  lastServiceDate     String
+  nextServiceMiles    Int
+  dtcCodes            String[] @default([])
+  monthlyFuelCost     Int
+  yearlyMaintCost     Int
+  insuranceRiskFactor Float
+  locationCity        String
+  locationX           Float    @default(50)
+  locationY           Float    @default(50)
+  assignedDriverId    String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  driver              Driver?  @relation(fields: [assignedDriverId], references: [id])
+  predictions         MaintenancePrediction[]
+  alerts              FleetAlert[]
+  fuelAnomalies       FuelAnomaly[]
+  workOrders          WorkOrder[]
+  dvirs               Dvir[]
+
+  @@index([orgId])
+}
+
+model Driver {
+  id                    String   @id @default(cuid())
+  orgId                 String   @default("org_demo")
+  name                  String
+  phone                 String
+  licenseClass          String
+  licenseExpiry         String
+  status                String   @default("active")
+  safetyScore           Int
+  milesDrivenMonth      Int
+  idleHoursMonth        Float
+  hardBrakingMonth      Int
+  speedViolationsMonth  Int
+  fuelWastedIdleGallons Float
+  hireDate              String
+  coachingFlag          Boolean  @default(false)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  vehicle               Vehicle[]
+  alerts                FleetAlert[]
+  hosRecords            HosRecord[]
+
+  @@index([orgId])
+}
+
+model MaintenancePrediction {
+  id                   String   @id @default(cuid())
+  orgId                String   @default("org_demo")
+  vehicleId            String
+  component            String
+  category             String
+  probability          Int
+  severity             String
+  dtcCode              String?
+  estimatedFailureDate String
+  costIfActNow         Int
+  costIfBreakdown      Int
+  recommendedDate      String
+  daysUntilRecommended Int
+  description          String
+  mileageAtPrediction  Int
+  createdAt            DateTime @default(now())
+
+  vehicle              Vehicle  @relation(fields: [vehicleId], references: [id])
+
+  @@index([orgId])
+}
+
+model FuelAnomaly {
+  id            String   @id @default(cuid())
+  orgId         String   @default("org_demo")
+  vehicleId     String
+  type          String
+  date          String
+  liters        Float
+  expected      Float
+  variance      Float
+  location      String
+  flaggedBy     String
+  status        String   @default("open")
+  estimatedLoss Int
+  createdAt     DateTime @default(now())
+
+  vehicle       Vehicle  @relation(fields: [vehicleId], references: [id])
+
+  @@index([orgId])
+}
+
+model DailyFuelStat {
+  id      String @id @default(cuid())
+  orgId   String @default("org_demo")
+  date    String
+  gallons Float
+  cost    Int
+  miles   Int
+
+  @@unique([orgId, date])
+  @@index([orgId])
+}
+
+model ComplianceItem {
+  id          String   @id @default(cuid())
+  orgId       String   @default("org_demo")
+  category    String
+  item        String
+  vehicleUnit String?
+  driverName  String?
+  dueDate     String
+  status      String
+  priority    String
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([orgId])
+}
+
+model InsuranceCarrier {
+  id            String  @id @default(cuid())
+  orgId         String  @default("org_demo")
+  name          String
+  annualPremium Int
+  deductible    Int
+  coverageLimit Int
+  rating        String
+  renewal       String
+  isCurrent     Boolean @default(false)
+  discount      String?
+  notes         String?
+
+  @@index([orgId])
+}
+
+model FleetAlert {
+  id           String   @id @default(cuid())
+  orgId        String   @default("org_demo")
+  type         String
+  severity     String
+  title        String
+  message      String
+  vehicleId    String?
+  driverId     String?
+  acknowledged Boolean  @default(false)
+  category     String
+  actionUrl    String?
+  createdAt    DateTime @default(now())
+
+  vehicle      Vehicle? @relation(fields: [vehicleId], references: [id])
+  driver       Driver?  @relation(fields: [driverId], references: [id])
+
+  @@index([orgId])
+}
+
+model CostPerMile {
+  id          String @id @default(cuid())
+  orgId       String @default("org_demo")
+  month       String
+  fuel        Float
+  maintenance Float
+  insurance   Float
+  total       Float
+
+  @@unique([orgId, month])
+  @@index([orgId])
+}
+
+model WorkOrder {
+  id            String   @id @default(cuid())
+  orgId         String   @default("org_demo")
+  vehicleId     String
+  component     String
+  shop          String
+  priority      String
+  scheduledDate String
+  notes         String?
+  status        String   @default("open")
+  predictionId  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  vehicle       Vehicle  @relation(fields: [vehicleId], references: [id])
+
+  @@index([orgId])
+}
+
+model Dvir {
+  id          String   @id @default(cuid())
+  orgId       String   @default("org_demo")
+  vehicleId   String
+  driverId    String?
+  type        String   // pre_trip | post_trip
+  date        String
+  odometer    Int?
+  defects     String[] @default([])
+  status      String   @default("satisfactory")
+  signature   String?
+  createdAt   DateTime @default(now())
+
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id])
+
+  @@index([orgId])
+}
+
+model HosRecord {
+  id         String   @id @default(cuid())
+  orgId      String   @default("org_demo")
+  driverId   String
+  date       String
+  driving    Float    @default(0)
+  onDuty     Float    @default(0)
+  sleeper    Float    @default(0)
+  offDuty    Float    @default(0)
+  violations String[] @default([])
+  createdAt  DateTime @default(now())
+
+  driver     Driver   @relation(fields: [driverId], references: [id])
+
+  @@unique([driverId, date])
+  @@index([orgId])
+}
+
+model Geofence {
+  id          String   @id @default(cuid())
+  orgId       String   @default("org_demo")
+  name        String
+  lat         Float
+  lng         Float
+  radiusMiles Float    @default(0.5)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([orgId])
+}
+
+model PilotSnapshot {
+  id              String   @id @default(cuid())
+  orgId           String   @default("org_demo")
+  day             Int
+  date            String
+  totalVehicles   Int
+  activeVehicles  Int
+  avgHealthScore  Int
+  openRecalls     Int
+  resolvedRecalls Int      @default(0)
+  complianceItems Int
+  compliantItems  Int
+  totalAlerts     Int
+  workOrders      Int
+  totalDrivers    Int
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  @@unique([orgId, day])
+  @@index([orgId])
+}
