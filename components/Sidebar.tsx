@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useUser, UserButton, Show } from "@clerk/nextjs";
+import { useUser, UserButton } from "@clerk/nextjs";
 import {
   LayoutDashboard, Map, Truck, Wrench, Fuel, Users, FileCheck,
   Shield, Bell, BarChart3, Settings, Zap, CreditCard, ClipboardCheck,
@@ -23,13 +23,78 @@ const nav = [
   { href: "/reports",     label: "Reports",      icon: BarChart3       },
 ];
 
-export default function Sidebar() {
-  const path = usePathname();
+const ADMIN_EMAILS = ["akshaykeerthi3301@gmail.com"];
+
+// Inlined at build time. False on the demo/pilot deployment (no Clerk keys),
+// where Clerk hooks would throw because there is no ClerkProvider.
+const clerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+
+function AdminBadge() {
+  return (
+    <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+      ADMIN
+    </span>
+  );
+}
+
+// Clerk-aware user row — only rendered when ClerkProvider is mounted.
+function ClerkUserRow() {
   const { user } = useUser();
 
+  const isAdmin = !user
+    ? true
+    : ADMIN_EMAILS.includes(user.primaryEmailAddress?.emailAddress ?? "")
+      || user.publicMetadata?.role === "admin";
   const displayName = user?.fullName ?? user?.firstName ?? "Fleet Admin";
   const displayRole = user?.organizationMemberships?.[0]?.organization?.name ?? "Personal Fleet";
-  const initials = displayName.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase();
+
+  return (
+    <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg mt-1">
+      {user ? (
+        <UserButton
+          appearance={{
+            elements: {
+              avatarBox: "w-7 h-7",
+              userButtonTrigger: "focus:shadow-none",
+            },
+          }}
+        />
+      ) : (
+        <div className="w-7 h-7 rounded-full bg-emerald-700 flex items-center justify-center text-emerald-200 text-xs font-bold">
+          A
+        </div>
+      )}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5">
+          <p className="text-slate-300 text-xs font-medium truncate">{displayName}</p>
+          {isAdmin && <AdminBadge />}
+        </div>
+        <p className="text-slate-500 text-[10px] truncate">{displayRole}</p>
+      </div>
+    </div>
+  );
+}
+
+// Plain user row — used on deployments without Clerk (demo/pilot, localhost).
+function PlainUserRow() {
+  return (
+    <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg mt-1">
+      <div className="w-7 h-7 rounded-full bg-emerald-700 flex items-center justify-center text-emerald-200 text-xs font-bold">
+        A
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5">
+          <p className="text-slate-300 text-xs font-medium truncate">Fleet Admin</p>
+          <AdminBadge />
+        </div>
+        <p className="text-slate-500 text-[10px] truncate">Personal Fleet</p>
+      </div>
+    </div>
+  );
+}
+
+export default function Sidebar() {
+  const path = usePathname();
 
   return (
     <aside className="w-64 bg-slate-900 flex flex-col h-full border-r border-slate-800 shrink-0">
@@ -91,28 +156,7 @@ export default function Sidebar() {
           <span>Billing</span>
         </Link>
 
-        {/* User row */}
-        <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg mt-1">
-          <Show when="signed-in">
-            <UserButton
-              appearance={{
-                elements: {
-                  avatarBox: "w-7 h-7",
-                  userButtonTrigger: "focus:shadow-none",
-                },
-              }}
-            />
-          </Show>
-          <Show when="signed-out">
-            <div className="w-7 h-7 rounded-full bg-slate-700 flex items-center justify-center text-slate-400 text-xs font-bold">
-              ?
-            </div>
-          </Show>
-          <div className="flex-1 min-w-0">
-            <p className="text-slate-300 text-xs font-medium truncate">{displayName}</p>
-            <p className="text-slate-500 text-[10px] truncate">{displayRole}</p>
-          </div>
-        </div>
+        {clerkConfigured ? <ClerkUserRow /> : <PlainUserRow />}
       </div>
     </aside>
   );

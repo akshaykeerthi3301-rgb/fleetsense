@@ -6,8 +6,9 @@ export default async function Home() {
   const headersList = await headers();
   const host = headersList.get("host") ?? "";
 
-  // Localhost = admin device, go straight to dashboard
-  if (host.startsWith("localhost") || host.startsWith("127.0.0.1")) {
+  // Localhost = admin device, or no Clerk configured (demo/pilot) → dashboard.
+  const clerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+  if (host.startsWith("localhost") || host.startsWith("127.0.0.1") || !clerkConfigured) {
     redirect("/dashboard");
   }
 

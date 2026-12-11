@@ -35,7 +35,7 @@ driver management, maintenance, compliance, and billing — all in one dashboard
 - `/webhooks/clerk`, `/webhooks/samsara` — inbound webhooks
 
 ## Env vars needed
-`DATABASE_URL`, `CLERK_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+`DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_WEBHOOK_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
 `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_ANNUAL`
 
 ## Run

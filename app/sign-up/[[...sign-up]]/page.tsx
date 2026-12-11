@@ -1,5 +1,9 @@
 import { SignUp } from "@clerk/nextjs";
+import { redirect } from "next/navigation";
 import { Zap, CheckCircle } from "lucide-react";
+
+// No Clerk on the demo/pilot deployment — there is nothing to sign up for.
+const clerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
 const perks = [
   "45-vehicle demo fleet pre-loaded",
@@ -8,6 +12,8 @@ const perks = [
 ];
 
 export default function SignUpPage() {
+  if (!clerkConfigured) redirect("/dashboard");
+
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] opacity-30" />

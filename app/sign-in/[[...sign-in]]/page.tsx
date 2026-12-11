@@ -1,7 +1,13 @@
 import { SignIn } from "@clerk/nextjs";
+import { redirect } from "next/navigation";
 import { Zap } from "lucide-react";
 
+// No Clerk on the demo/pilot deployment — there is nothing to sign into.
+const clerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+
 export default function SignInPage() {
+  if (!clerkConfigured) redirect("/dashboard");
+
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
       {/* Background grid */}

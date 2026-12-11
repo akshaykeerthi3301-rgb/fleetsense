@@ -1,0 +1,5 @@
+# Never upload local env files — Vercel project env vars are the source of truth.
+# (Uploading .env would inline localhost DB URLs and dev keys into the build.)
+.env
+.env.*
+!.env.example

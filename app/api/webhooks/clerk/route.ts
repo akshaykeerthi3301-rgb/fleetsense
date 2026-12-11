@@ -1,11 +1,61 @@
 import { NextResponse } from "next/server";
+import { Webhook } from "svix";
 import { prisma } from "@/lib/db";
+
+const ADMIN_EMAILS = ["akshaykeerthi3301@gmail.com"];
+
+async function grantAdminIfEligible(userId: string, email: string) {
+  if (!ADMIN_EMAILS.includes(email.toLowerCase())) return;
+  try {
+    await fetch(`https://api.clerk.com/v1/users/${userId}/metadata`, {
+      method: "PATCH",
+      headers: {
+        "Authorization": `Bearer ${process.env.CLERK_SECRET_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ public_metadata: { role: "admin", adminGrantedAt: new Date().toISOString() } }),
+    });
+  } catch (e) {
+    console.error("Admin grant failed:", e);
+  }
+}
 
 // Clerk webhook — fires when an organization is created
 // so we auto-create the org record and seed demo data
 export async function POST(req: Request) {
-  const payload = await req.json();
+  const secret =
+    process.env.CLERK_WEBHOOK_SECRET ?? process.env.CLERK_WEBHOOK_SIGNING_SECRET;
+  if (!secret) {
+    console.error("Clerk webhook: CLERK_WEBHOOK_SECRET is not set");
+    return NextResponse.json({ error: "Webhook not configured" }, { status: 500 });
+  }
+
+  const body = await req.text();
+  let payload: { type: string; data: any };
+  try {
+    payload = new Webhook(secret).verify(body, {
+      "svix-id": req.headers.get("svix-id") ?? "",
+      "svix-timestamp": req.headers.get("svix-timestamp") ?? "",
+      "svix-signature": req.headers.get("svix-signature") ?? "",
+    }) as { type: string; data: any };
+  } catch {
+    return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
+  }
+
   const { type, data } = payload;
+
+  // Auto-grant admin on sign-up or email change — only for verified emails,
+  // so a sign-up merely claiming an admin address can't trigger the grant
+  if (type === "user.created" || type === "user.updated") {
+    const verifiedAdminEmail = (data.email_addresses ?? []).find(
+      (e: any) =>
+        e.verification?.status === "verified" &&
+        ADMIN_EMAILS.includes(e.email_address?.toLowerCase())
+    );
+    if (verifiedAdminEmail) {
+      await grantAdminIfEligible(data.id, verifiedAdminEmail.email_address);
+    }
+  }
 
   if (type === "organization.created") {
     const orgId: string = data.id;
